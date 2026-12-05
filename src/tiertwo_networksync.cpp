@@ -15,7 +15,13 @@
 #include "spork.h"   // for sporkManager
 #include "streams.h" // for CDataStream
 #include "tiertwo/tiertwo_sync_state.h"
+#include "utiltime.h" // for GetSystemTimeInSeconds
 
+// Seconds to wait for a peer to answer a sync request before sending it again.
+// A peer can drop a request without answering it: for example, it ignores
+// GETMNWINNERS while it does not yet consider its own chain synced.
+// Measured on the system clock: mocktime must not stop or delay the retry.
+static constexpr int64_t SYNC_REQUEST_RETRY_SECONDS = 10;
 
 // Update in-flight message status if needed
 bool CMasternodeSync::UpdatePeerSyncState(const NodeId& id, const char* msg, const int nextSyncStatus)
@@ -173,17 +179,11 @@ void CMasternodeSync::RequestDataTo(CNode* pnode, const char* msg, bool forceReq
     const auto& it = peersSyncState.find(pnode->GetId());
     bool exist = it != peersSyncState.end();
     if (!exist || forceRequest) {
-        // Erase it if this is a forced request
-        if (exist) {
-            peersSyncState.at(pnode->GetId()).mapMsgData.erase(msg);
-        }
         // send the message
         PushMessage(pnode, msg, std::forward<Args>(args)...);
 
-        // Add data to the tier two peers sync state
-        TierTwoPeerData peerData;
-        peerData.mapMsgData.emplace(msg, std::make_pair(GetTime(), false));
-        peersSyncState.emplace(pnode->GetId(), peerData);
+        // Add data to the tier two peers sync state (a forced request replaces the previous one)
+        peersSyncState[pnode->GetId()].mapMsgData[msg] = std::make_pair(GetSystemTimeInSeconds(), false);
     } else {
         // Check if we have sent the message or not
         TierTwoPeerData& peerData = it->second;
@@ -192,7 +192,7 @@ void CMasternodeSync::RequestDataTo(CNode* pnode, const char* msg, bool forceReq
         if (msgMapIt == peerData.mapMsgData.end()) {
             // message doesn't exist, push it and add it to the map.
             PushMessage(pnode, msg, std::forward<Args>(args)...);
-            peerData.mapMsgData.emplace(msg, std::make_pair(GetTime(), false));
+            peerData.mapMsgData.emplace(msg, std::make_pair(GetSystemTimeInSeconds(), false));
         } else {
             // message sent, next step: need to check if it was already answered or not.
             // And, if needed, request it again every certain amount of time.
@@ -200,8 +200,8 @@ void CMasternodeSync::RequestDataTo(CNode* pnode, const char* msg, bool forceReq
             // Check if the node answered the message or not
             if (!msgMapIt->second.second) {
                 int64_t lastRequestTime = msgMapIt->second.first;
-                if (lastRequestTime + 600 < GetTime()) {
-                    // ten minutes passed. Let's ask it again.
+                if (lastRequestTime + SYNC_REQUEST_RETRY_SECONDS < GetSystemTimeInSeconds()) {
+                    // No answer yet. Let's ask it again.
                     RequestDataTo(pnode, msg, true, std::forward<Args>(args)...);
                 }
             }
