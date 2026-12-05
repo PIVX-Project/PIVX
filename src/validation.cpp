@@ -2782,7 +2782,7 @@ bool CheckBlock(const CBlock& block, CValidationState& state, bool fCheckPOW, bo
     if (pindexPrev != nullptr && block.hashPrevBlock != UINT256_ZERO) {
         if (pindexPrev->GetBlockHash() != block.hashPrevBlock) {
             //out of order
-            CBlockIndex* pindexPrev = LookupBlockIndex(block.hashPrevBlock);
+            pindexPrev = LookupBlockIndex(block.hashPrevBlock);
             if (!pindexPrev) {
                 return state.Error("blk-out-of-order");
             }
