@@ -17,6 +17,23 @@ Notable Changes
 
 (Developers: add your notes here as part of your pull requests whenever possible)
 
+### Emission cut network upgrade (EMISSION-1-1.5-0.5)
+
+A new network upgrade, `Emission_cut`, lowers the PIV created per block from its activation height:
+
+| Per block | Before | From the activation height |
+|---|--:|--:|
+| Staker | 4 PIV | 1 PIV |
+| Masternode | 6 PIV | 1.5 PIV |
+| Budget (treasury), at most | 10 PIV (432,000 PIV per cycle) | 0.5 PIV (21,600 PIV per cycle) |
+| Total, at most | 20 PIV | 3 PIV |
+
+- No network has an activation height yet. The release that turns the upgrade on sets it in `chainparams.cpp`. Every node, staker and masternode must run that release before the activation height; nodes that do not upgrade will follow a different chain.
+- Pick an activation height at least 100 blocks after a superblock and at least 2,880 blocks before the next one, for example 1,440 blocks (about a day) after a superblock. The last cycle under the old limit is then paid in full before the cut, and the first cycle under the new limit is finalized after it. Do not pick a height in the first 100 blocks after a superblock: a node that is not yet synced checks those blocks against the budget limit at their own height, so payments approved under the old limit would fail that check.
+- A new proposal that starts at or after the activation height and asks for more than the new limit per cycle is rejected. A running proposal whose monthly payment is above the limit stops being paid; the others are paid in order of votes for as long as they fit under the limit.
+- `IsCoinbaseValueValid` now checks the masternode payment in a v6.0 coinbase against the height of the block, not the current tip. Before this change, the first block at a new masternode reward would have been rejected while SPORK_8 is on.
+- On regtest, `-nuparams=Emission_cut:<height>` sets the activation height for testing.
+
 
 ### Deprecated autocombinerewards RPC Command
 

@@ -209,6 +209,8 @@ int64_t GetMasternodePayment(int nHeight);
 /** Find the best known block, and make it the tip of the block chain */
 bool ActivateBestChain(CValidationState& state, std::shared_ptr<const CBlock> pblock = std::shared_ptr<const CBlock>());
 CAmount GetBlockValue(int nHeight);
+/** True from the activation height of the emission cut (Emission_cut upgrade) on. Never true for a negative height. */
+bool IsEmissionCutActive(int nHeight);
 
 /** Create a new block index entry for a given block hash */
 CBlockIndex* InsertBlockIndex(const uint256& hash) EXCLUSIVE_LOCKS_REQUIRED(cs_main);

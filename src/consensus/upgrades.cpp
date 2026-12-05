@@ -74,6 +74,10 @@ const struct NUInfo NetworkUpgradeInfo[Consensus::MAX_NETWORK_UPGRADES] = {
                 /*.strInfo =*/ "Deterministic Masternodes",
         },
         {
+                /*.strName =*/ "Emission_cut",
+                /*.strInfo =*/ "Block reward 1 PIV to the staker and 1.5 PIV to the masternode, budget up to 0.5 PIV per block",
+        },
+        {
                 /*.strName =*/ "Test_dummy",
                 /*.strInfo =*/ "Test dummy info",
         },

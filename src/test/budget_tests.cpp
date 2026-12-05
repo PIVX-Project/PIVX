@@ -73,6 +73,51 @@ BOOST_AUTO_TEST_CASE(budget_value)
 
 }
 
+BOOST_AUTO_TEST_CASE(emission_cut_values)
+{
+    // Mainnet and testnet: no activation height yet, so today's values stay
+    SelectParams(CBaseChainParams::MAIN);
+    BOOST_CHECK(Params().GetConsensus().vUpgrades[Consensus::UPGRADE_EMISSION].nActivationHeight ==
+                Consensus::NetworkUpgrade::NO_ACTIVATION_HEIGHT);
+    BOOST_CHECK_EQUAL(GetBlockValue(10000000), 10 * COIN);
+    BOOST_CHECK_EQUAL(GetMasternodePayment(10000000), 6 * COIN);
+    CheckBudgetValue(10000000, "mainnet", 432000 * COIN);
+
+    SelectParams(CBaseChainParams::TESTNET);
+    BOOST_CHECK(Params().GetConsensus().vUpgrades[Consensus::UPGRADE_EMISSION].nActivationHeight ==
+                Consensus::NetworkUpgrade::NO_ACTIVATION_HEIGHT);
+
+    // Regtest: activate at a superblock height after v5.5 (576)
+    SelectParams(CBaseChainParams::REGTEST);
+    const int nCycle = Params().GetConsensus().nBudgetCycleBlocks; // 144 on regtest
+    const int nActivation = 14 * nCycle;                           // 2016
+    UpdateNetworkUpgradeParameters(Consensus::UPGRADE_EMISSION, nActivation);
+
+    // Before the activation height: v5.5 values
+    BOOST_CHECK_EQUAL(GetBlockValue(nActivation - 1), 10 * COIN);
+    BOOST_CHECK_EQUAL(GetMasternodePayment(nActivation - 1), 6 * COIN);
+    CheckBudgetValue(nActivation - 1, "regtest", 1440 * COIN);
+    CheckBudgetValue(nActivation - nCycle, "regtest", 1440 * COIN);
+
+    // From the activation height: 1 PIV to the staker, 1.5 PIV to the masternode,
+    // and at most 0.5 PIV per block (72 PIV per cycle on regtest) to the budget
+    for (const int nHeight : {nActivation, nActivation + 1, nActivation + nCycle, 10000000}) {
+        BOOST_CHECK_EQUAL(GetBlockValue(nHeight), 5 * COIN / 2);
+        BOOST_CHECK_EQUAL(GetMasternodePayment(nHeight), 3 * COIN / 2);
+        BOOST_CHECK_EQUAL(GetBlockValue(nHeight) - GetMasternodePayment(nHeight), 1 * COIN);
+        CheckBudgetValue(nHeight, "regtest", 72 * COIN);
+    }
+    // A negative height (a malformed budget from a peer) is never under the new rules
+    BOOST_CHECK(!IsEmissionCutActive(-1));
+
+    // Without an activation height the values are today's again
+    UpdateNetworkUpgradeParameters(Consensus::UPGRADE_EMISSION, Consensus::NetworkUpgrade::NO_ACTIVATION_HEIGHT);
+    BOOST_CHECK_EQUAL(GetBlockValue(nActivation), 10 * COIN);
+    BOOST_CHECK_EQUAL(GetMasternodePayment(nActivation), 6 * COIN);
+    CheckBudgetValue(nActivation, "regtest", 1440 * COIN);
+    SelectParams(CBaseChainParams::MAIN);
+}
+
 BOOST_FIXTURE_TEST_CASE(block_value, TestnetSetup)
 {
     enableMnSyncAndSuperblocksPayment();
@@ -372,30 +417,30 @@ BOOST_FIXTURE_TEST_CASE(IsCoinbaseValueValid_test, TestingSetup)
 
     // Exact
     CMutableTransaction cbase = NewCoinBase(1, mnAmt, cbaseScript);
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     cbase.vout[0].nValue /= 2;
     cbase.vout.emplace_back(cbase.vout[0]);
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
 
     // Underpaying with SPORK_8 disabled (good)
     cbase.vout.clear();
     cbase.vout.emplace_back(mnAmt - 1, cbaseScript);
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     cbase.vout[0].nValue = mnAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = mnAmt/2 - 1;
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
 
     // Overpaying with SPORK_8 disabled
     cbase.vout.clear();
     cbase.vout.emplace_back(mnAmt + 1, cbaseScript);
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt-spork8-disabled");
     state = CValidationState();
     cbase.vout[0].nValue = mnAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = mnAmt/2 + 1;
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt-spork8-disabled");
     state = CValidationState();
 
@@ -408,26 +453,26 @@ BOOST_FIXTURE_TEST_CASE(IsCoinbaseValueValid_test, TestingSetup)
     // Underpaying with SPORK_8 enabled
     cbase.vout.clear();
     cbase.vout.emplace_back(mnAmt - 1, cbaseScript);
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
     state = CValidationState();
     cbase.vout[0].nValue = mnAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = mnAmt/2 - 1;
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
     state = CValidationState();
 
     // Overpaying with SPORK_8 enabled
     cbase.vout.clear();
     cbase.vout.emplace_back(mnAmt + 1, cbaseScript);
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
     state = CValidationState();
     cbase.vout[0].nValue = mnAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = mnAmt/2 + 1;
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, 0, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
     state = CValidationState();
 
@@ -438,35 +483,76 @@ BOOST_FIXTURE_TEST_CASE(IsCoinbaseValueValid_test, TestingSetup)
     // Exact
     cbase.vout.clear();
     cbase.vout.emplace_back(budgAmt, cbaseScript);
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
     cbase.vout[0].nValue /= 2;
     cbase.vout.emplace_back(cbase.vout[0]);
-    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
 
     // Underpaying
     cbase.vout.clear();
     cbase.vout.emplace_back(budgAmt - 1, cbaseScript);
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-superblock-cb-amt");
     state = CValidationState();
     cbase.vout[0].nValue = budgAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = budgAmt/2 - 1;
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-superblock-cb-amt");
     state = CValidationState();
 
     // Overpaying
     cbase.vout.clear();
     cbase.vout.emplace_back(budgAmt + 1, cbaseScript);
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-superblock-cb-amt");
     state = CValidationState();
     cbase.vout[0].nValue = budgAmt/2;
     cbase.vout.emplace_back(cbase.vout[0]);
     cbase.vout[1].nValue = budgAmt/2 + 1;
-    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), budgAmt, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(cbase), nHeight, budgAmt, state));
     BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-superblock-cb-amt");
+}
+
+BOOST_FIXTURE_TEST_CASE(emission_cut_proposals_and_coinbase, RegTestingSetup)
+{
+    const int nCycle = Params().GetConsensus().nBudgetCycleBlocks; // 144 on regtest
+    const int nActivation = 14 * nCycle;                           // 2016
+    UpdateNetworkUpgradeParameters(Consensus::UPGRADE_EMISSION, nActivation);
+
+    // Proposals: the new limit applies from the first superblock at or after the activation height
+    const CScript payee = GetScriptForDestination(CKeyID(uint160(ParseHex("816115944e077fe7c803cfa57f29b36bf87c1d35"))));
+    const std::string url = "https://forum.pivx.org";
+    CBudgetProposal propOldCap("old-cap", url, 1, payee, 1440 * COIN, nActivation - nCycle, UINT256_ZERO);
+    BOOST_CHECK(propOldCap.IsWellFormed(g_budgetman.GetTotalBudget(propOldCap.GetBlockStart())));
+    CBudgetProposal propAtCap("at-cap", url, 1, payee, 72 * COIN, nActivation, UINT256_ZERO);
+    BOOST_CHECK(propAtCap.IsWellFormed(g_budgetman.GetTotalBudget(propAtCap.GetBlockStart())));
+    CBudgetProposal propOverCap("over-cap", url, 1, payee, 72 * COIN + 1, nActivation, UINT256_ZERO);
+    BOOST_CHECK(!propOverCap.IsWellFormed(g_budgetman.GetTotalBudget(propOverCap.GetBlockStart())));
+    BOOST_CHECK_EQUAL(propOverCap.IsInvalidReason(), "Invalid nAmount (too high)");
+    CBudgetProposal propOldAmount("old-amount", url, 1, payee, 1440 * COIN, nActivation + nCycle, UINT256_ZERO);
+    BOOST_CHECK(!propOldAmount.IsWellFormed(g_budgetman.GetTotalBudget(propOldAmount.GetBlockStart())));
+
+    // v6 coinbase: the masternode payment is checked at the height of the block itself,
+    // so the last block before the cut must pay 6 PIV and the first block after it 1.5 PIV.
+    g_tiertwo_sync_state.SetCurrentSyncPhase(MASTERNODE_SYNC_FINISHED);
+    int64_t nTime = GetTime() - 10;
+    const CSporkMessage& spork = CSporkMessage(SPORK_8_MASTERNODE_PAYMENT_ENFORCEMENT, nTime + 1, nTime);
+    sporkManager.AddOrUpdateSporkMessage(spork);
+    BOOST_CHECK(sporkManager.IsSporkActive(SPORK_8_MASTERNODE_PAYMENT_ENFORCEMENT));
+
+    const CScript& cbaseScript = GetRandomP2PKH();
+    const int nLastOld = nActivation - 1;
+    CValidationState state;
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(NewCoinBase(nLastOld, 6 * COIN, cbaseScript)), nLastOld, 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(NewCoinBase(nLastOld, 3 * COIN / 2, cbaseScript)), nLastOld, 0, state));
+    BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
+    state = CValidationState();
+    BOOST_CHECK(IsCoinbaseValueValid(MakeTransactionRef(NewCoinBase(nActivation, 3 * COIN / 2, cbaseScript)), nActivation, 0, state));
+    BOOST_CHECK(!IsCoinbaseValueValid(MakeTransactionRef(NewCoinBase(nActivation, 6 * COIN, cbaseScript)), nActivation, 0, state));
+    BOOST_CHECK_EQUAL(state.GetRejectReason(), "bad-cb-amt");
+
+    UpdateNetworkUpgradeParameters(Consensus::UPGRADE_EMISSION, Consensus::NetworkUpgrade::NO_ACTIVATION_HEIGHT);
 }
 
 BOOST_AUTO_TEST_CASE(fbv_signverify_bls)

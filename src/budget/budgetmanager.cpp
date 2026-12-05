@@ -857,6 +857,11 @@ std::string CBudgetManager::GetRequiredPaymentsString(int nBlockHeight)
 
 CAmount CBudgetManager::GetTotalBudget(int nHeight)
 {
+    // At most 0.5 PIV per block after the emission cut (21,600 PIV a cycle on mainnet)
+    if (IsEmissionCutActive(nHeight)) {
+        return COIN / 2 * Params().GetConsensus().nBudgetCycleBlocks;
+    }
+
     // 100% of block reward after V5.5 upgrade
     CAmount nSubsidy = GetBlockValue(nHeight);
 

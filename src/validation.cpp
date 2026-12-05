@@ -813,8 +813,19 @@ double ConvertBitsToDouble(unsigned int nBits)
     return dDiff;
 }
 
+bool IsEmissionCutActive(int nHeight)
+{
+    // A budget relayed by a peer can carry a negative start height: answer it without logging an error
+    return nHeight >= 0 && Params().GetConsensus().NetworkUpgradeActive(nHeight, Consensus::UPGRADE_EMISSION);
+}
+
 CAmount GetBlockValue(int nHeight)
 {
+    // Emission cut: 2.5 PIV per block, 1 to the staker and 1.5 to the masternode
+    if (IsEmissionCutActive(nHeight)) {
+        return 5 * COIN / 2;
+    }
+
     // Set V5.5 upgrade block for regtest as well as testnet and mainnet
     const int nLast = Params().GetConsensus().vUpgrades[Consensus::UPGRADE_V5_5].nActivationHeight;
 
@@ -851,6 +862,11 @@ CAmount GetBlockValue(int nHeight)
 
 int64_t GetMasternodePayment(int nHeight)
 {
+    // Emission cut: 1.5 PIV per block to the masternode
+    if (IsEmissionCutActive(nHeight)) {
+        return 3 * COIN / 2;
+    }
+
     if (nHeight > Params().GetConsensus().vUpgrades[Consensus::UPGRADE_V5_5].nActivationHeight) {
         return Params().GetConsensus().nNewMNBlockReward;
     }
@@ -1657,7 +1673,7 @@ static bool ConnectBlock(const CBlock& block, CValidationState& state, CBlockInd
     }
 
     // After v6 enforcement: Check that the coinbase pays the exact amount
-    if (isPoSBlock && isV6UpgradeEnforced && !IsCoinbaseValueValid(block.vtx[0], nBudgetAmt, state)) {
+    if (isPoSBlock && isV6UpgradeEnforced && !IsCoinbaseValueValid(block.vtx[0], pindex->nHeight, nBudgetAmt, state)) {
         // pass the state returned by the function above
         return false;
     }
