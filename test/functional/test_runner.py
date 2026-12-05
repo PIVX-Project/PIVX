@@ -132,6 +132,8 @@ BASE_SCRIPTS= [
     'wallet_resendwallettransactions.py',       # ~ 53 sec
     'mempool_resurrect.py',                     # ~ 51 sec
     'rpc_budget.py',                            # ~ 50 sec
+    'feature_emission_cut.py',
+    'feature_emission_cut_coldstake.py',
     'mempool_spend_coinbase.py',                # ~ 50 sec
     'rpc_signrawtransaction.py',                # ~ 50 sec
     'rpc_decodescript.py',                      # ~ 50 sec

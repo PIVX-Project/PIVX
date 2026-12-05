@@ -821,7 +821,7 @@ void CMasternodePayments::RecordWinnerVote(const COutPoint& outMasternode, int n
     mapMasternodesLastVote[outMasternode] = nBlockHeight;
 }
 
-bool IsCoinbaseValueValid(const CTransactionRef& tx, CAmount nBudgetAmt, CValidationState& _state)
+bool IsCoinbaseValueValid(const CTransactionRef& tx, int nHeight, CAmount nBudgetAmt, CValidationState& _state)
 {
     assert(tx->IsCoinBase());
     if (g_tiertwo_sync_state.IsSynced()) {
@@ -835,8 +835,8 @@ bool IsCoinbaseValueValid(const CTransactionRef& tx, CAmount nBudgetAmt, CValida
             }
             return true;
         } else {
-            // regular block
-            int nHeight = mnodeman.GetBestHeight();
+            // regular block: use the height of this block, not the current tip,
+            // so the check is right when the masternode reward changes
             CAmount nMnAmt = GetMasternodePayment(nHeight);
             // if enforcement is disabled, there could be no masternode payment
             bool sporkEnforced = sporkManager.IsSporkActive(SPORK_8_MASTERNODE_PAYMENT_ENFORCEMENT);
