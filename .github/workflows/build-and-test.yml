@@ -153,6 +153,7 @@ jobs:
             os: ubuntu-22.04
             python-version: '3.8'
             packages: python3-zmq qttools5-dev qtbase5-dev qttools5-dev-tools libqt5svg5-dev libqt5charts5-dev qt5-image-formats-plugins libevent-dev bsdmainutils libboost-system-dev libboost-filesystem-dev libboost-chrono-dev libboost-test-dev libboost-thread-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev cargo
+            native-boost: false
             cc: gcc
             cxx: g++
 
@@ -160,13 +161,15 @@ jobs:
             os: ubuntu-24.04
             python-version: '3.8'
             packages: python3-zmq qttools5-dev qtbase5-dev qttools5-dev-tools libqt5svg5-dev libqt5charts5-dev qt5-image-formats-plugins libevent-dev bsdmainutils libboost-system1.74-dev libboost-filesystem1.74-dev libboost-chrono1.74-dev libboost-test1.74-dev libboost-thread1.74-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev cargo
+            native-boost: false
             cc: gcc
             cxx: g++
 
           - name: macOS-latest
             os: macos-15
             python-version: '3.12'
-            packages: autoconf automake libtool boost@1.85 miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium
+            packages: autoconf automake libtool miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium
+            native-boost: true
             boost_root: true
             cc: clang
             cxx: clang++
@@ -188,6 +191,12 @@ jobs:
           fi
           if [[ ${{ matrix.config.os }} = macos* ]]; then
             brew install -q "$APT_BASE" ${{ matrix.config.packages }}
+            if [ "${{ matrix.config.native-boost }}" = "true" ]; then
+              brew tap --force homebrew/core
+              brew tap-new --no-git pivx/versions
+              brew extract --version=1.85 boost pivx/versions
+              brew install pivx/versions/boost@1.85
+            fi
           fi
 
       - name: Install BerkeleyDB
@@ -266,6 +275,7 @@ jobs:
             os: ubuntu-22.04
             python-version: '3.8'
             packages: python3-zmq qtbase5-dev qttools5-dev-tools libqt5svg5-dev libqt5charts5-dev qt5-image-formats-plugins libevent-dev bsdmainutils libboost-system-dev libboost-filesystem-dev libboost-chrono-dev libboost-test-dev libboost-thread-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev cargo
+            native-boost: false
             unit_tests: true
             functional_tests: true
             goal: install
@@ -276,6 +286,7 @@ jobs:
             os: ubuntu-24.04
             python-version: '3.8'
             packages: python3-zmq qtbase5-dev qttools5-dev-tools libqt5svg5-dev libqt5charts5-dev qt5-image-formats-plugins libevent-dev bsdmainutils libboost-system1.74-dev libboost-filesystem1.74-dev libboost-chrono1.74-dev libboost-test1.74-dev libboost-thread1.74-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev cargo
+            native-boost: false
             unit_tests: true
             functional_tests: true
             goal: install
@@ -285,7 +296,8 @@ jobs:
             id: macOS-nodepends-latest
             os: macos-15
             python-version: '3.12'
-            packages: autoconf automake ccache libtool boost@1.85 miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium librsvg
+            packages: autoconf automake ccache libtool miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium librsvg
+            native-boost: true
             unit_tests: true
             functional_tests: true
             goal: deploy
@@ -314,6 +326,13 @@ jobs:
             if [[ ${{ matrix.config.name }} = arm64-macOS* ]]; then
               install_name_tool -change "@rpath/libbrotlicommon.1.dylib" "/opt/homebrew/lib/libbrotlicommon.1.dylib" /opt/homebrew/lib/libbrotlidec.1.dylib
               install_name_tool -change "@rpath/libbrotlicommon.1.dylib" "/opt/homebrew/lib/libbrotlicommon.1.dylib" /opt/homebrew/lib/libbrotlienc.1.dylib
+            fi
+            if [ "${{ matrix.config.native-boost }}" = "true" ]; then
+              brew tap --force homebrew/core
+              brew tap --force homebrew/core
+              brew tap-new --no-git pivx/versions
+              brew extract --version=1.85 boost pivx/versions
+              brew install pivx/versions/boost@1.85
             fi
           fi
 
@@ -429,18 +448,21 @@ jobs:
             os: ubuntu-22.04
             python-version: '3.8'
             packages: python3-zmq libevent-dev bsdmainutils libboost-system-dev libboost-filesystem-dev libboost-chrono-dev libboost-test-dev libboost-thread-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev
+            native-boost: false
 
           - name: x64-Linux-latest
             id: Linux-x86_64-nodepends-latest-tests
             os: ubuntu-24.04
             python-version: '3.8'
             packages: python3-zmq libevent-dev bsdmainutils libboost-system1.74-dev libboost-filesystem1.74-dev libboost-chrono1.74-dev libboost-test1.74-dev libboost-thread1.74-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev
+            native-boost: false
 
           - name: arm64-macOS-latest
             id: macOS-nodepends-latest
             os: macos-15
             python-version: '3.12'
-            packages: boost@1.85 miniupnpc libnatpmp pkg-config zmq libevent qrencode gmp libsodium
+            packages: miniupnpc libnatpmp pkg-config zmq libevent qrencode gmp libsodium
+            native-boost: true
 
     steps:
       - name: Initialize Python
@@ -456,6 +478,13 @@ jobs:
           fi
           if [[ ${{ matrix.config.os }} = macos* ]]; then
             brew install -q ${{ matrix.config.packages }}
+            if [ "${{ matrix.config.native-boost }}" = "true" ]; then
+              brew tap --force homebrew/core
+              brew tap --force homebrew/core
+              brew tap-new --no-git pivx/versions
+              brew extract --version=1.85 boost pivx/versions
+              brew install pivx/versions/boost@1.85
+            fi
           fi
           pip install pyzmq
 
