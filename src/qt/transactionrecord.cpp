@@ -20,6 +20,28 @@ std::string TransactionRecord::getValueOrReturnEmpty(const std::map<std::string,
     return it != mapValue.end() ? it->second : "";
 }
 
+// Simple way to differentiate budget payments from MN rewards:
+// a budget payment is larger than the masternode reward of its block.
+static TransactionRecord::Type GetMNRewardOrBudgetPaymentType(int nHeight, CAmount nValue)
+{
+    const Consensus::Params& consensus = Params().GetConsensus();
+    const CAmount mn_reward = consensus.NetworkUpgradeActive(nHeight, Consensus::UPGRADE_V5_5) ? consensus.nNewMNBlockReward : consensus.nMNBlockReward;
+    return nValue > mn_reward ? TransactionRecord::BudgetPayment : TransactionRecord::MNReward;
+}
+
+// From v6.0 the masternode and budget payments are coinbase outputs, no longer coinstake outputs.
+// The coinbase of a proof-of-stake block pays nothing else. The coinbase of a proof-of-work block
+// (only on regtest, where v6.0 can start before proof of stake) still pays the miner first.
+static TransactionRecord::Type GetCoinbaseOutputType(int nHeight, unsigned int nOut, CAmount nValue)
+{
+    const Consensus::Params& consensus = Params().GetConsensus();
+    if (!consensus.NetworkUpgradeActive(nHeight, Consensus::UPGRADE_V6_0) ||
+        (nOut == 0 && !consensus.NetworkUpgradeActive(nHeight, Consensus::UPGRADE_POS))) {
+        return TransactionRecord::Generated;
+    }
+    return GetMNRewardOrBudgetPaymentType(nHeight, nValue);
+}
+
 bool TransactionRecord::decomposeCoinStake(const CWallet* wallet, const CWalletTx& wtx,
         const CAmount& nCredit, const CAmount& nDebit,
         QList<TransactionRecord>& parts)
@@ -57,10 +79,7 @@ bool TransactionRecord::decomposeCoinStake(const CWallet* wallet, const CWalletT
             sub.involvesWatchAddress = mine & ISMINE_WATCH_ONLY;
             sub.address = EncodeDestination(destMN);
             sub.credit = wtx.tx->vout[nIndexMN].nValue;
-            // Simple way to differentiate budget payments from MN rewards.
-            int nHeight = wtx.m_confirm.block_height;
-            CAmount mn_reward = Params().GetConsensus().NetworkUpgradeActive(nHeight, Consensus::UPGRADE_V5_5) ? Params().GetConsensus().nNewMNBlockReward : Params().GetConsensus().nMNBlockReward;
-            sub.type = sub.credit > mn_reward ? TransactionRecord::BudgetPayment : TransactionRecord::MNReward;
+            sub.type = GetMNRewardOrBudgetPaymentType(wtx.m_confirm.block_height, sub.credit);
         }
     }
 
@@ -157,8 +176,8 @@ bool TransactionRecord::decomposeCreditTransaction(const CWallet* wallet, const 
                 sub.address = getValueOrReturnEmpty(wtx.mapValue, "from");
             }
             if (wtx.IsCoinBase()) {
-                // Generated
-                sub.type = TransactionRecord::Generated;
+                // Generated, or a masternode or budget payment
+                sub.type = GetCoinbaseOutputType(wtx.m_confirm.block_height, nOut, txout.nValue);
             }
 
             parts.append(sub);
