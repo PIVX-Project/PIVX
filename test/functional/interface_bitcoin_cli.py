@@ -7,7 +7,7 @@
 import time
 
 from test_framework.test_framework import PivxTestFramework
-from test_framework.util import assert_equal, get_auth_cookie
+from test_framework.util import assert_equal, assert_raises_rpc_error, get_auth_cookie
 
 
 class TestBitcoinCli(PivxTestFramework):
@@ -56,6 +56,17 @@ class TestBitcoinCli(PivxTestFramework):
         assert_equal(cli_get_info['paytxfee'], wallet_info['paytxfee'])
         assert_equal(cli_get_info['relayfee'], network_info['relayfee'])
         # unlocked_until is not tested because the wallet is not encrypted
+
+        self.log.info("Check that pivx-cli converts the boolean arguments of listshieldaddresses and delegatestake")
+        node = self.nodes[0]
+        for include_watchonly in (True, False):
+            assert_equal(node.cli.listshieldaddresses(str(include_watchonly).lower()),
+                         node.listshieldaddresses(include_watchonly))
+        # delegatestake reads force (the 7th argument) before it checks the staking address
+        args = ["notanaddress", 1, "", False, False, False, True]
+        assert_raises_rpc_error(-5, "Invalid PIVX staking address", node.delegatestake, *args)
+        assert_raises_rpc_error(-5, "Invalid PIVX staking address", node.cli.delegatestake,
+                                *[str(a).lower() if isinstance(a, bool) else a for a in args])
 
 if __name__ == '__main__':
     TestBitcoinCli().main()
