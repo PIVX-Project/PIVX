@@ -117,9 +117,18 @@ class MasternodePingTest(PivxTestFramework):
 
         last_seen = [self.get_mn_lastseen(node, collateralTxId) for node in self.nodes]
         self.log.info("Current lastseen: %s" % str(last_seen))
-        self.log.info("Waiting 2 * 25 seconds and check new lastseen...")
-        time.sleep(50)
-        new_last_seen = [self.get_mn_lastseen(node, collateralTxId) for node in self.nodes]
+        # The masternode tries to ping about every 12 seconds and sends a ping once 25 seconds
+        # have passed since its previous one (MASTERNODE_PING_SECONDS_REGTEST). The other nodes
+        # accept a ping only 30 seconds or more after the last one they accepted
+        # (MASTERNODE_MIN_MNP_SECONDS_REGTEST - 60), so they can reject a ping sent 25 seconds
+        # after the previous one and accept only the next, up to about 61 seconds later.
+        self.log.info("Waiting until every node has a newer lastseen (up to 120 seconds)...")
+        deadline = time.time() + 120
+        while True:
+            new_last_seen = [self.get_mn_lastseen(node, collateralTxId) for node in self.nodes]
+            if all(new_last_seen[i] > last_seen[i] for i in range(self.num_nodes)) or time.time() > deadline:
+                break
+            time.sleep(1)
         self.log.info("New lastseen: %s" % str(new_last_seen))
         for i in range(self.num_nodes):
             assert_greater_than(new_last_seen[i], last_seen[i])

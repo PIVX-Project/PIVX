@@ -1031,7 +1031,11 @@ class PivxTestFramework():
                 if synced[i] != SYNC_FINISHED[i]:
                     synced[i] = self.nodes[i].mnsync("status")["RequestedMasternodeAssets"]
             if synced != SYNC_FINISHED:
-                self.advance_mocktime(2)
+                # Only move the clock of tests that run on mocktime. With mocktime
+                # disabled (self.mocktime == 0), advancing it would set the nodes'
+                # clocks to a few seconds after 1970.
+                if self.mocktime != 0:
+                    self.advance_mocktime(2)
                 time.sleep(5)
         if synced != SYNC_FINISHED:
             raise AssertionError("Unable to complete mnsync: %s" % str(synced))
