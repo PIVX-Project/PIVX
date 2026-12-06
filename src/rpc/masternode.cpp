@@ -412,7 +412,9 @@ void SerializeMNB(UniValue& statusObjRet, const CMasternodeBroadcast& mnb, const
 UniValue startmasternode(const JSONRPCRequest& request)
 {
     // Skip after legacy obsolete. !TODO: remove when transition to DMN is complete
-    if (deterministicMNManager->LegacyMNObsolete()) {
+    // Not in help mode: "help" calls every command with fHelp set, and this
+    // error is not a std::exception, so it would make the whole "help" RPC fail.
+    if (!request.fHelp && deterministicMNManager->LegacyMNObsolete()) {
         throw JSONRPCError(RPC_MISC_ERROR, "startmasternode is not supported when deterministic masternode list is active (DIP3)");
     }
 
