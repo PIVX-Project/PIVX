@@ -163,14 +163,6 @@ jobs:
             cc: gcc
             cxx: g++
 
-          - name: macOS
-            os: macos-15-intel
-            python-version: '3.10'
-            packages: autoconf automake libtool boost@1.85 miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium
-            boost_root: true
-            cc: clang
-            cxx: clang++
-
           - name: macOS-latest
             os: macos-15
             python-version: '3.12'
@@ -288,18 +280,6 @@ jobs:
             functional_tests: true
             goal: install
             BITCOIN_CONFIG: "--enable-zmq --enable-debug --with-gui=qt5 CPPFLAGS='-DARENA_DEBUG -DDEBUG_LOCKORDER'"
-
-          - name: x64-macOS
-            id: macOS-nodepends
-            os: macos-15-intel
-            python-version: '3.10'
-            packages: autoconf automake ccache libtool boost@1.85 miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium librsvg
-            unit_tests: true
-            functional_tests: true
-            goal: deploy
-            cc: clang
-            cxx: clang++
-            BITCOIN_CONFIG: "--enable-zmq --enable-gui --enable-reduce-exports --enable-werror --enable-debug"
 
           - name: arm64-macOS-latest
             id: macOS-nodepends-latest
@@ -455,12 +435,6 @@ jobs:
             os: ubuntu-24.04
             python-version: '3.8'
             packages: python3-zmq libevent-dev bsdmainutils libboost-system1.74-dev libboost-filesystem1.74-dev libboost-chrono1.74-dev libboost-test1.74-dev libboost-thread1.74-dev libminiupnpc-dev libnatpmp-dev libzmq3-dev libqrencode-dev libgmp-dev libsodium-dev
-
-          - name: x64-macOS
-            id: macOS-nodepends
-            os: macos-15-intel
-            python-version: '3.10'
-            packages: boost@1.85 miniupnpc libnatpmp pkg-config zmq libevent qrencode gmp libsodium
 
           - name: arm64-macOS-latest
             id: macOS-nodepends-latest
