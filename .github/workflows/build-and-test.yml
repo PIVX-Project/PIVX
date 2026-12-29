@@ -173,6 +173,17 @@ jobs:
             boost_root: true
             cc: clang
             cxx: clang++
+            xcode: '16.0.0'
+
+          - name: macOS-future
+            os: macos-26
+            python-version: '3.12'
+            packages: autoconf automake libtool miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium
+            native-boost: true
+            boost_root: true
+            cc: clang
+            cxx: clang++
+            xcode: '26.0.1'
 
     steps:
       - name: Get Source
@@ -216,10 +227,10 @@ jobs:
           restore-keys: ${{ runner.os }}-cmake-${{ matrix.config.name }}-ccache
 
       - name: Set Xcode Version
-        if: matrix.config.os == 'macos-15'
+        if: ${{ matrix.config.os == 'macos-15' || matrix.config.os == 'macos-26' }}
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '16.0.0'
+          xcode-version: ${{ matrix.config.xcode }}
 
       - name: Configure CMake Wallet
         run: |
@@ -303,6 +314,21 @@ jobs:
             goal: deploy
             cc: clang
             cxx: clang++
+            xcode: '16.0.0'
+            BITCOIN_CONFIG: "--enable-zmq --enable-gui --enable-reduce-exports --enable-werror --enable-debug"
+
+          - name: arm64-macOS-future
+            id: macOS-nodepends-future
+            os: macos-26
+            python-version: '3.12'
+            packages: autoconf automake ccache libtool miniupnpc libnatpmp pkg-config qt@5 zmq libevent qrencode gmp libsodium librsvg
+            native-boost: true
+            unit_tests: true
+            functional_tests: true
+            goal: deploy
+            cc: clang
+            cxx: clang++
+            xcode: '26.0.1'
             BITCOIN_CONFIG: "--enable-zmq --enable-gui --enable-reduce-exports --enable-werror --enable-debug"
 
     steps:
@@ -348,10 +374,10 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ matrix.config.id }}-native-ccache
 
       - name: Set Xcode Version
-        if: matrix.config.os == 'macos-15'
+        if: ${{ matrix.config.os == 'macos-15' || matrix.config.os == 'macos-26' }}
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '16.0.0'
+          xcode-version: ${{ matrix.config.xcode }}
 
       - name: Configure Native Wallet
         run: |
@@ -463,6 +489,13 @@ jobs:
             python-version: '3.12'
             packages: miniupnpc libnatpmp pkg-config zmq libevent qrencode gmp libsodium
             native-boost: true
+
+          - name: arm64-macOS-future
+            id: macOS-nodepends-future
+            os: macos-26
+            python-version: '3.12'
+            native-boost: true
+            packages: miniupnpc libnatpmp pkg-config zmq libevent qrencode gmp libsodium
 
     steps:
       - name: Initialize Python
