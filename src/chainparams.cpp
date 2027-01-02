@@ -345,9 +345,13 @@ public:
         nDefaultPort = 51472;
 
         // Note that of those with the service bits flag, most only support a subset of possible options
-        vSeeds.emplace_back("pivx.seed.fuzzbawls.pw", true);     // Primary DNS Seeder from Fuzzbawls
-        vSeeds.emplace_back("pivx.seed2.fuzzbawls.pw", true);    // Secondary DNS Seeder from Fuzzbawls
-        vSeeds.emplace_back("dnsseed.liquid369.wtf", true);     // Primary DNS Seeder from Liquid369
+        vSeeds.emplace_back("pivx.seed.fuzzbawls.pw", true);         // Primary DNS Seeder from Fuzzbawls
+        vSeeds.emplace_back("pivx.seed2.fuzzbawls.pw", true);        // Secondary DNS Seeder from Fuzzbawls
+        vSeeds.emplace_back("mainnet.pivx-seed.alexxiy.top", true);  // Primary DNS Seeder from Alexxiy
+        vSeeds.emplace_back("mainnet.pivx-seed2.alexxiy.top", true); // Secondary DNS Seeder from Alexxiy
+        vSeeds.emplace_back("mainnet.pivx-seed3.alexxiy.top", true); // Third DNS Seeder from Alexxiy
+        vSeeds.emplace_back("seed.pivx.space", true);                // DNS Seeder from MrAli
+        vSeeds.emplace_back("dnsseed.liquid369.wtf", true);          // Primary DNS Seeder from Liquid369
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1, 30);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1, 13);
